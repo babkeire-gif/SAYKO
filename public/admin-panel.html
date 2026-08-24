@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>👑 لوحة تحكم سايكو VIP 👑</title>
+    <style>
+        :root { --cyan: #00f2ff; --bg: #0a0a0a; --card: #151515; }
+        body { background: var(--bg); color: white; font-family: sans-serif; padding: 20px; }
+        .card { background: var(--card); border: 1px solid var(--cyan); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        h2 { color: var(--cyan); }
+        input, button { padding: 10px; margin: 5px; border-radius: 6px; border: 1px solid #444; }
+        input { background: #000; color: var(--cyan); }
+        button { background: var(--cyan); color: #000; font-weight: bold; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #333; padding: 8px; text-align: center; }
+        th { color: var(--cyan); }
+        .del-btn { background: #ff3333; color: white; border: none; }
+    </style>
+</head>
+<body>
+    <h1>👑 لوحة تحكم سايكو VIP 👑</h1>
+    
+    <!-- إضافة حساب -->
+    <div class="card">
+        <h2>إضافة حساب جديد</h2>
+        <input type="text" id="name" placeholder="الاسم الكامل">
+        <input type="text" id="acc" placeholder="رقم الحساب (اختياري)">
+        <input type="password" id="pass" placeholder="كلمة السر">
+        <input type="number" id="bal" placeholder="الرصيد">
+        <button onclick="addUser()">إضافة الحساب</button>
+    </div>
+
+    <!-- قائمة الحسابات والتعديل -->
+    <div class="card">
+        <h2>إدارة الحسابات <button onclick="loadUsers()">تحديث القائمة</button></h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>رقم الحساب</th>
+                    <th>الاسم</th>
+                    <th>كلمة السر</th>
+                    <th>الرصيد</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="users-table"></tbody>
+        </table>
+    </div>
+
+    <script>
+        async function loadUsers() {
+            const res = await fetch('/api/admin/users');
+            const data = await res.json();
+            const tbody = document.getElementById('users-table');
+            tbody.innerHTML = '';
+            if(data.status === 'success') {
+                data.users.forEach(u => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${u.account_number_short}</td>
+                            <td>${u.full_name}</td>
+                            <td>${u.password}</td>
+                            <td><input type="number" value="${u.balance}" id="bal-${u.account_number_short}"></td>
+                            <td>
+                                <button onclick="updateBal('${u.account_number_short}')">حفظ الرصيد</button>
+                                <button class="del-btn" onclick="deleteUser('${u.account_number_short}')">حذف</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        async function addUser() {
+            const name = document.getElementById('name').value;
+            const account_number = document.getElementById('acc').value;
+            const pass = document.getElementById('pass').value;
+            const bal = document.getElementById('bal').value;
+
+            const res = await fetch('/api/reg', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, pass, bal, account_number })
+            });
+            const data = await res.json();
+            if(data.status === 'success') {
+                alert('تمت الإضافة بنجاح رقم الحساب: ' + data.acc);
+                loadUsers();
+            } else {
+                alert('خطأ: ' + data.message);
+            }
+        }
+
+        async function updateBal(acc) {
+            const bal = document.getElementById('bal-' + acc).value;
+            await fetch('/api/admin/update_balance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ account_number_short: acc, balance: bal })
+            });
+            alert('تم تحديث الرصيد');
+            loadUsers();
+        }
+
+        async function deleteUser(acc) {
+            if(!confirm('هل أنت تأكد من حذف الحساب؟')) return;
+            await fetch('/api/admin/delete_user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ account_number_short: acc })
+            });
+            loadUsers();
+        }
+
+        loadUsers();
+    </script>
+</body>
+</html>
